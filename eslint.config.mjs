@@ -13,9 +13,20 @@ const moduleBoundaryRule = {
     {
       patterns: [
         {
-          group: ["@/modules/*/*"],
+          group: [
+            "@/modules/*/components",
+            "@/modules/*/components/**",
+            "@/modules/*/actions",
+            "@/modules/*/actions/**",
+            "@/modules/*/queries",
+            "@/modules/*/queries/**",
+            "@/modules/*/schemas",
+            "@/modules/*/schemas/**",
+            "@/modules/*/hooks",
+            "@/modules/*/hooks/**",
+          ],
           message:
-            "Import from a module's barrel only (e.g. '@/modules/transactions'), not its internals.",
+            "Import from a module's barrel ('@/modules/transactions') or its server-only barrel ('@/modules/transactions/server'), not its internals.",
         },
       ],
     },
@@ -41,7 +52,7 @@ const eslintConfig = [
   },
   {
     // Module barrels themselves may import their own internals.
-    files: ["modules/*/index.ts"],
+    files: ["modules/*/index.ts", "modules/*/server.ts"],
     rules: { "no-restricted-imports": "off" },
   },
 ];

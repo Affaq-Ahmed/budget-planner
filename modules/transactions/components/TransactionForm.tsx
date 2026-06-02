@@ -1,0 +1,293 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { useForm, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { MoneyInput } from "@/components/forms/money-input";
+import { DatePicker } from "@/components/forms/date-picker";
+import { fromCents, toCents } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { TRANSACTION_TYPES, type TransactionType } from "@/types/enums";
+import { transactionSchema, type TransactionInput } from "../schemas";
+import { createTransaction } from "../actions/create";
+import { updateTransaction } from "../actions/update";
+import type { AccountOption, CategoryOption } from "../queries/filter-options";
+import { toast } from "@/hooks/use-toast";
+
+interface TransactionFormProps {
+  mode: "create" | "edit";
+  currency: string;
+  locale: string;
+  categories: readonly CategoryOption[];
+  accounts: readonly AccountOption[];
+  defaultDate: string; // YYYY-MM-DD in the user's TZ
+  initial?: {
+    id?: string;
+    type: TransactionType;
+    amountCents: number;
+    occurredOn: string;
+    categoryId: string | null;
+    accountId: string | null;
+    note: string | null;
+    paymentMethod: string | null;
+  };
+  onSuccess?: (id: string) => void;
+  // Optional sibling button (Cancel, Delete) rendered next to the submit btn.
+  secondary?: React.ReactNode;
+}
+
+const TYPE_LABEL: Record<TransactionType, string> = {
+  income: "Income",
+  expense: "Expense",
+  saving: "Saving",
+  debt: "Debt",
+};
+
+const TYPE_TONE: Record<TransactionType, string> = {
+  income:
+    "data-[active=true]:bg-emerald-500/10 data-[active=true]:text-emerald-600 dark:data-[active=true]:text-emerald-400",
+  expense:
+    "data-[active=true]:bg-rose-500/10 data-[active=true]:text-rose-600 dark:data-[active=true]:text-rose-400",
+  saving:
+    "data-[active=true]:bg-sky-500/10 data-[active=true]:text-sky-600 dark:data-[active=true]:text-sky-400",
+  debt: "data-[active=true]:bg-amber-500/10 data-[active=true]:text-amber-600 dark:data-[active=true]:text-amber-400",
+};
+
+export function TransactionForm({
+  mode,
+  currency,
+  locale,
+  categories,
+  accounts,
+  defaultDate,
+  initial,
+  onSuccess,
+  secondary,
+}: TransactionFormProps) {
+  const router = useRouter();
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [pending, startTransition] = React.useTransition();
+  const [amountDisplay, setAmountDisplay] = React.useState(() =>
+    initial ? (initial.amountCents / 100).toFixed(2) : "",
+  );
+
+  const form = useForm<TransactionInput>({
+    resolver: zodResolver(transactionSchema) as Resolver<TransactionInput>,
+    defaultValues: {
+      id: initial?.id,
+      type: initial?.type ?? "expense",
+      amountCents: initial ? String(initial.amountCents) : "",
+      occurredOn: initial?.occurredOn ?? defaultDate,
+      categoryId: initial?.categoryId ?? null,
+      accountId: initial?.accountId ?? null,
+      note: initial?.note ?? "",
+      paymentMethod: initial?.paymentMethod ?? "",
+      // Generate once per form mount — the same client_id is reused on
+      // resubmit attempts, which the upsert relies on for idempotency.
+      clientId: initial?.id ? undefined : crypto.randomUUID(),
+    },
+  });
+
+  const watchedType = form.watch("type");
+  const filteredCategories = React.useMemo(
+    () => categories.filter((c) => c.type === watchedType),
+    [categories, watchedType],
+  );
+
+  // When type changes, clear the category if it no longer matches.
+  React.useEffect(() => {
+    const current = form.getValues("categoryId");
+    if (current && !filteredCategories.some((c) => c.id === current)) {
+      form.setValue("categoryId", null);
+    }
+  }, [filteredCategories, form]);
+
+  const onSubmit = form.handleSubmit((values) => {
+    setServerError(null);
+    startTransition(async () => {
+      const payload = {
+        ...values,
+        // Empty strings → null for optional text fields.
+        note: values.note?.trim() ? values.note.trim() : null,
+        paymentMethod: values.paymentMethod?.trim()
+          ? values.paymentMethod.trim()
+          : null,
+      };
+      const result =
+        mode === "edit"
+          ? await updateTransaction({ ...payload, id: initial!.id })
+          : await createTransaction(payload);
+      if ("error" in result) {
+        setServerError(result.error);
+        return;
+      }
+      toast.success(
+        mode === "edit" ? "Transaction updated" : "Transaction added",
+      );
+      router.refresh();
+      onSuccess?.(result.id);
+    });
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-2">
+        <Label htmlFor="tx-amount" className="text-xs uppercase tracking-wide">
+          Amount
+        </Label>
+        <MoneyInput
+          id="tx-amount"
+          value={amountDisplay}
+          currencySymbol={currency === "USD" ? "$" : currency}
+          autoFocus
+          inputMode="decimal"
+          className="h-14 text-2xl"
+          onChange={(display, cents) => {
+            setAmountDisplay(display);
+            form.setValue("amountCents", String(cents), {
+              shouldValidate: true,
+            });
+          }}
+        />
+        {form.formState.errors.amountCents && (
+          <p className="text-xs text-destructive">
+            {form.formState.errors.amountCents.message}
+          </p>
+        )}
+        {amountDisplay && (
+          <p className="text-xs text-muted-foreground">
+            {fromCents(toCents(amountDisplay), currency, locale)}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs uppercase tracking-wide">Type</Label>
+        <div
+          role="group"
+          aria-label="Transaction type"
+          className="grid grid-cols-4 overflow-hidden rounded-md border bg-muted/30"
+        >
+          {TRANSACTION_TYPES.map((t) => {
+            const active = watchedType === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => form.setValue("type", t, { shouldDirty: true })}
+                aria-pressed={active}
+                data-active={active}
+                className={cn(
+                  "h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-background data-[active=true]:font-semibold",
+                  TYPE_TONE[t],
+                )}
+              >
+                {TYPE_LABEL[t]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="tx-category">Category</Label>
+          <Select
+            id="tx-category"
+            value={form.watch("categoryId") ?? ""}
+            onChange={(e) =>
+              form.setValue("categoryId", e.target.value || null, {
+                shouldDirty: true,
+              })
+            }
+          >
+            <option value="">No category</option>
+            {filteredCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          {filteredCategories.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No {TYPE_LABEL[watchedType].toLowerCase()} categories yet.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="tx-account">Account</Label>
+          <Select
+            id="tx-account"
+            value={form.watch("accountId") ?? ""}
+            onChange={(e) =>
+              form.setValue("accountId", e.target.value || null, {
+                shouldDirty: true,
+              })
+            }
+          >
+            <option value="">No account</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="tx-date">Date</Label>
+          <DatePicker id="tx-date" {...form.register("occurredOn")} />
+          {form.formState.errors.occurredOn && (
+            <p className="text-xs text-destructive">
+              {form.formState.errors.occurredOn.message}
+            </p>
+          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="tx-payment">Payment method</Label>
+          <Input
+            id="tx-payment"
+            placeholder="e.g. Visa ••1234"
+            {...form.register("paymentMethod")}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="tx-note">Note</Label>
+        <Input
+          id="tx-note"
+          placeholder="What was this for?"
+          {...form.register("note")}
+        />
+      </div>
+
+      {serverError && (
+        <p role="alert" className="text-sm text-destructive">
+          {serverError}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-1">
+        {secondary}
+        <Button type="submit" disabled={pending}>
+          {pending
+            ? mode === "edit"
+              ? "Saving…"
+              : "Adding…"
+            : mode === "edit"
+              ? "Save changes"
+              : "Add transaction"}
+        </Button>
+      </div>
+    </form>
+  );
+}

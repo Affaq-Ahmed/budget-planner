@@ -5,6 +5,11 @@ import { Topbar } from "@/components/layout/topbar";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { CommandMenuProvider } from "@/components/command/command-menu";
 import { OfflineBanner } from "@/components/feedback/offline-banner";
+import { Providers } from "@/components/providers";
+import { QuickAddProvider, QuickAddFab } from "@/modules/transactions";
+import { getTransactionFilterOptions } from "@/modules/transactions/server";
+import { nowInTz } from "@/lib/dates";
+import { format } from "date-fns";
 
 export default async function AppLayout({
   children,
@@ -19,25 +24,40 @@ export default async function AppLayout({
 
   const { data: profile } = await sb
     .from("profiles")
-    .select("full_name, onboarded_at")
+    .select("full_name, onboarded_at, currency, locale, timezone")
     .eq("id", user.id)
     .maybeSingle();
 
   if (!profile?.onboarded_at) redirect("/onboarding");
 
+  const { categories, accounts } = await getTransactionFilterOptions();
+  const timezone = profile.timezone ?? "UTC";
+  const defaultDate = format(nowInTz(timezone), "yyyy-MM-dd");
+
   return (
-    <CommandMenuProvider>
-      <div className="flex min-h-dvh">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar email={user.email ?? ""} fullName={profile.full_name} />
-          <OfflineBanner />
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-6 md:py-8">
-            {children}
-          </main>
-          <MobileTabBar />
-        </div>
-      </div>
-    </CommandMenuProvider>
+    <Providers>
+      <CommandMenuProvider>
+        <QuickAddProvider
+          categories={categories}
+          accounts={accounts}
+          currency={profile.currency ?? "USD"}
+          locale={profile.locale ?? "en-US"}
+          defaultDate={defaultDate}
+        >
+          <div className="flex min-h-dvh">
+            <Sidebar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Topbar email={user.email ?? ""} fullName={profile.full_name} />
+              <OfflineBanner />
+              <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-6 md:py-8">
+                {children}
+              </main>
+              <MobileTabBar />
+              <QuickAddFab />
+            </div>
+          </div>
+        </QuickAddProvider>
+      </CommandMenuProvider>
+    </Providers>
   );
 }
