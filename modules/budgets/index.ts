@@ -21,3 +21,4 @@ export type { ExpenseCategoryOption } from "./queries/categories";
 
 export { BudgetsView } from "./components/BudgetsView";
 export { SetupWizard } from "./components/SetupWizard";
+export { PlanCard } from "./components/PlanCard";

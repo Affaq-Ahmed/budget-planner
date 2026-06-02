@@ -1,18 +1,31 @@
-import { LineChart } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/feedback/empty-state";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AnalyticsViewer } from "@/modules/analytics";
+import { getAnalyticsData } from "@/modules/analytics/server";
 
-export default function AnalyticsPage() {
+export default async function AnalyticsPage() {
+  const sb = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  const { data: profile } = await sb
+    .from("profiles")
+    .select("currency, locale, timezone")
+    .eq("id", user!.id)
+    .maybeSingle();
+
+  const data = await getAnalyticsData(profile?.timezone ?? "UTC");
+
   return (
     <div>
       <PageHeader
         title="Analytics"
-        description="Spending trends, category mix, and savings composition."
+        description="Spending trends, category mix, and the two savings figures together."
       />
-      <EmptyState
-        icon={LineChart}
-        title="Charts land in Phase 7"
-        description="Daily / weekly / monthly switcher with Recharts."
+      <AnalyticsViewer
+        data={data}
+        currency={profile?.currency ?? "USD"}
+        locale={profile?.locale ?? "en-US"}
       />
     </div>
   );

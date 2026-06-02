@@ -17,6 +17,8 @@ interface PlanCardProps {
   actualExpenseCents: number;
   currency: string;
   locale: string;
+  // History snapshots hide the Edit and "Plan this month" affordances.
+  readOnly?: boolean;
 }
 
 export function PlanCard({
@@ -27,8 +29,21 @@ export function PlanCard({
   actualExpenseCents,
   currency,
   locale,
+  readOnly = false,
 }: PlanCardProps) {
   if (!plan) {
+    if (readOnly) {
+      return (
+        <Card>
+          <CardContent className="p-6">
+            <h2 className="text-lg font-semibold">No plan was set</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This month wasn&apos;t planned ahead of time.
+            </p>
+          </CardContent>
+        </Card>
+      );
+    }
     return (
       <Card className="border-primary/30 bg-primary/5">
         <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -64,9 +79,11 @@ export function PlanCard({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardTitle>Plan</CardTitle>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/budgets/setup?month=${month}`}>Edit plan</Link>
-        </Button>
+        {!readOnly && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/budgets/setup?month=${month}`}>Edit plan</Link>
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="grid gap-6 pt-0 sm:grid-cols-3">
         <Stat

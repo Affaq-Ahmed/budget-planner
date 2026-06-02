@@ -1,18 +1,52 @@
-import { History } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/feedback/empty-state";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { HistoryListView } from "@/modules/analytics";
+import {
+  getHistoryAvailableYears,
+  getHistoryYear,
+} from "@/modules/analytics/server";
 
-export default function HistoryPage() {
+interface PageProps {
+  searchParams: Promise<{ year?: string }>;
+}
+
+export default async function HistoryPage({ searchParams }: PageProps) {
+  const sp = await searchParams;
+
+  const sb = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  const { data: profile } = await sb
+    .from("profiles")
+    .select("currency, locale")
+    .eq("id", user!.id)
+    .maybeSingle();
+
+  const currentYear = new Date().getUTCFullYear();
+  const requested = Number(sp.year);
+  const year =
+    Number.isFinite(requested) && requested >= 1970 && requested <= 9999
+      ? requested
+      : currentYear;
+
+  const [rows, years] = await Promise.all([
+    getHistoryYear(year),
+    getHistoryAvailableYears(),
+  ]);
+
   return (
     <div>
       <PageHeader
         title="History"
         description="Past months as read-only snapshots."
       />
-      <EmptyState
-        icon={History}
-        title="Monthly archive lands in Phase 7"
-        description="Jump back to any past month and see a frozen view of the dashboard."
+      <HistoryListView
+        year={year}
+        availableYears={years}
+        rows={rows}
+        currency={profile?.currency ?? "USD"}
+        locale={profile?.locale ?? "en-US"}
       />
     </div>
   );
