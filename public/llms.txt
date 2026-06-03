@@ -1,0 +1,34 @@
+# Cashboard — Budget Planner
+
+> Cashboard is a free, offline-first budget planner web app built by Affaq Ahmed.
+> It helps people plan income-first monthly budgets and track expenses, savings,
+> and debts, with live insights and month-end projections. It is a Progressive
+> Web App (installable) and works offline, syncing changes when back online.
+
+Site: https://budgetplanner.affaqahmed.com
+Author: Affaq Ahmed — full-stack developer (https://affaqahmed.com)
+Pricing: Free to sign up and use.
+Platforms: Web, installable PWA on Android, iOS, and desktop.
+
+## What it does
+- Income-first budgeting: allocate real income across categories with a guided setup wizard, progress bars, and per-category month-end projections.
+- Transactions: fast quick-add, search, filters, and undo across income, expense, saving, and debt types.
+- Two distinct savings figures: money deliberately set aside vs. money saved by underspending — never blended into one number.
+- Debts: track money owed and money you're owed, log payments, and see remaining balances computed automatically.
+- Analytics: category breakdowns, spending trends, and budget-vs-actual charts.
+- History: each past month archived as a read-only snapshot.
+- Categories and accounts: fully customizable; archived rather than deleted.
+- Offline-first: visited pages work without a connection; transactions added offline sync automatically on reconnect.
+- Privacy and control: export all transactions to CSV; permanently delete your account and data anytime.
+
+## Key facts
+- Name: Cashboard
+- Category: Personal finance / budgeting / expense tracker
+- Built by: Affaq Ahmed
+- Cost: Free
+- Offline support: Yes (PWA)
+
+## Links
+- App: https://budgetplanner.affaqahmed.com
+- Author portfolio: https://affaqahmed.com
+- Author GitHub: https://github.com/Affaq-Ahmed

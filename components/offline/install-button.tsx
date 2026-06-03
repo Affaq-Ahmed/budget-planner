@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { SITE } from "@/lib/site";
 
 // Minimal typing for the non-standard install prompt event (§10.1).
 interface BeforeInstallPromptEvent extends Event {
@@ -61,7 +62,7 @@ export function InstallButton() {
       <CardHeader>
         <CardTitle>Install app</CardTitle>
         <CardDescription>
-          Add Budget to your home screen for a full-screen, offline-capable
+          Add {SITE.name} to your home screen for a full-screen, offline-capable
           experience.
         </CardDescription>
       </CardHeader>

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // PWA manifest (§10.1). Served at /manifest.webmanifest by Next.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Budget — Personal Finance",
-    short_name: "Budget",
+    name: "Cashboard — Budget Planner by Affaq Ahmed",
+    short_name: "Cashboard",
     description:
       "Track income, expenses, savings, debts, and budgets — works offline.",
     start_url: "/dashboard",

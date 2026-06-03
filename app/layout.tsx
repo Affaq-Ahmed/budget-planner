@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE, AUTHOR } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -10,18 +11,37 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  applicationName: "Budget",
-  title: { default: "Budget", template: "%s · Budget" },
-  description: "Personal budget management PWA",
+  metadataBase: new URL(SITE.url),
+  applicationName: SITE.name,
+  title: { default: SITE.title, template: `%s · ${SITE.name}` },
+  description: SITE.description,
+  keywords: [...SITE.keywords],
+  authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
+  creator: AUTHOR.name,
+  publisher: AUTHOR.name,
   manifest: "/manifest.webmanifest",
+  alternates: { canonical: "/" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Budget",
+    title: SITE.name,
   },
   icons: {
     icon: "/icons/icon-192.png",
     apple: "/icons/apple-touch-icon.png",
+  },
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: SITE.title,
+    description: SITE.description,
+    url: SITE.url,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE.title,
+    description: SITE.description,
   },
 };
 

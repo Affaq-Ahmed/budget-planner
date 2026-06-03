@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { NAV_ITEMS } from "./nav";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
@@ -13,7 +14,7 @@ export function Sidebar() {
     <aside className="hidden w-60 shrink-0 border-r bg-card md:flex md:flex-col">
       <div className="flex h-16 items-center gap-2 border-b px-6">
         <Wallet className="h-5 w-5 text-primary" aria-hidden />
-        <span className="text-lg font-semibold">Budget</span>
+        <span className="text-lg font-semibold">{SITE.name}</span>
       </div>
       <nav className="flex-1 space-y-1 p-3" aria-label="Primary">
         {NAV_ITEMS.map((item) => {

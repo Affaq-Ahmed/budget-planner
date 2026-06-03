@@ -3,7 +3,10 @@ import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/supabase/types";
 
 const AUTH_ROUTES = ["/login", "/signup", "/callback"];
-const PUBLIC_ROUTES = ["/offline"];
+// "/" is the public marketing landing page. The match below is exact-root-only
+// (no other path starts with "//"), so this whitelists just the landing while
+// `app/page.tsx` still redirects signed-in users to /dashboard.
+const PUBLIC_ROUTES = ["/offline", "/"];
 
 function isAuthRoute(pathname: string) {
   return AUTH_ROUTES.some(
