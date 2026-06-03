@@ -1,0 +1,44 @@
+import { z } from "zod";
+import { DEBT_KINDS } from "@/types/enums";
+
+const positiveCentsString = z
+  .string()
+  .regex(/^\d+$/, "Must be a positive integer (cents)")
+  .refine((s) => BigInt(s) > 0n, "Amount must be greater than zero");
+
+export const debtSchema = z.object({
+  id: z.string().uuid().optional(),
+  kind: z.enum(DEBT_KINDS),
+  counterparty: z.string().trim().min(1, "Who?").max(80),
+  principalCents: positiveCentsString,
+  dueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
+    .nullable()
+    .optional(),
+  note: z.string().max(500).nullable().optional(),
+});
+
+export const updateDebtSchema = debtSchema.extend({
+  id: z.string().uuid(),
+});
+
+export const deleteDebtSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const markSettledSchema = z.object({
+  id: z.string().uuid(),
+  settled: z.boolean().default(true),
+});
+
+export const debtPaymentSchema = z.object({
+  debtId: z.string().uuid(),
+  amountCents: positiveCentsString,
+  paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  note: z.string().max(500).nullable().optional(),
+});
+
+export type DebtInput = z.infer<typeof debtSchema>;
+export type UpdateDebtInput = z.infer<typeof updateDebtSchema>;
+export type DebtPaymentInput = z.infer<typeof debtPaymentSchema>;

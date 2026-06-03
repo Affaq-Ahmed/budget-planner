@@ -1,0 +1,59 @@
+import { differenceInCalendarDays, parseISO } from "date-fns";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { DebtKind } from "@/types/enums";
+import type { DebtWithRemaining } from "./types";
+
+function deriveStatus(args: {
+  settled_at: string | null;
+  remaining_cents: number;
+  due_date: string | null;
+}): DebtWithRemaining["status"] {
+  if (args.settled_at || args.remaining_cents <= 0) return "settled";
+  if (args.due_date) {
+    const days = differenceInCalendarDays(parseISO(args.due_date), new Date());
+    if (days < 0) return "overdue";
+    if (days <= 7) return "due_soon";
+  }
+  return "active";
+}
+
+export async function getDebtsWithRemaining(): Promise<DebtWithRemaining[]> {
+  const sb = await createSupabaseServerClient();
+
+  const [debtsRes, paymentsRes] = await Promise.all([
+    sb.from("debts").select("*").order("created_at", { ascending: false }),
+    sb.from("debt_payments").select("debt_id, amount_cents"),
+  ]);
+
+  if (debtsRes.error) throw new Error(debtsRes.error.message);
+  if (paymentsRes.error) throw new Error(paymentsRes.error.message);
+
+  const paidByDebt = new Map<string, number>();
+  for (const p of paymentsRes.data ?? []) {
+    paidByDebt.set(
+      p.debt_id,
+      (paidByDebt.get(p.debt_id) ?? 0) + p.amount_cents,
+    );
+  }
+
+  return (debtsRes.data ?? []).map((d) => {
+    const paid_cents = paidByDebt.get(d.id) ?? 0;
+    const remaining_cents = Math.max(d.principal_cents - paid_cents, 0);
+    return {
+      id: d.id,
+      kind: d.kind as DebtKind,
+      counterparty: d.counterparty,
+      principal_cents: d.principal_cents,
+      due_date: d.due_date,
+      note: d.note,
+      settled_at: d.settled_at,
+      paid_cents,
+      remaining_cents,
+      status: deriveStatus({
+        settled_at: d.settled_at,
+        remaining_cents,
+        due_date: d.due_date,
+      }),
+    };
+  });
+}
