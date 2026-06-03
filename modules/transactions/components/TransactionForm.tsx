@@ -18,6 +18,7 @@ import { createTransaction } from "../actions/create";
 import { updateTransaction } from "../actions/update";
 import type { AccountOption, CategoryOption } from "../queries/filter-options";
 import { toast } from "@/hooks/use-toast";
+import { submitWrite } from "@/lib/offline/submit";
 
 interface TransactionFormProps {
   mode: "create" | "edit";
@@ -118,19 +119,49 @@ export function TransactionForm({
           ? values.paymentMethod.trim()
           : null,
       };
+
+      // Short label for the offline Sync-issues panel.
+      const label = `${payload.note ?? TYPE_LABEL[values.type]} · ${fromCents(
+        toCents(amountDisplay || "0"),
+        currency,
+        locale,
+      )}`;
+
+      // Route through the offline-aware writer: it calls the server action when
+      // online and falls back to the IndexedDB outbox when offline or the
+      // request fails mid-flight (§10.3). The create's client_id makes replays
+      // idempotent.
       const result =
         mode === "edit"
-          ? await updateTransaction({ ...payload, id: initial!.id })
-          : await createTransaction(payload);
+          ? await submitWrite({
+              op: "update",
+              key: initial!.id!,
+              payload: { ...payload, id: initial!.id! },
+              label,
+              action: () => updateTransaction({ ...payload, id: initial!.id! }),
+            })
+          : await submitWrite({
+              op: "create",
+              key: values.clientId!,
+              payload,
+              label,
+              action: () => createTransaction(payload),
+            });
+
       if ("error" in result) {
         setServerError(result.error);
         return;
       }
-      toast.success(
-        mode === "edit" ? "Transaction updated" : "Transaction added",
-      );
+
+      if (result.status === "queued") {
+        toast.success("Saved offline — will sync when you reconnect");
+      } else {
+        toast.success(
+          mode === "edit" ? "Transaction updated" : "Transaction added",
+        );
+      }
       router.refresh();
-      onSuccess?.(result.id);
+      onSuccess?.(result.status === "synced" ? (result.id ?? "") : "");
     });
   });
 

@@ -5,6 +5,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { CommandMenuProvider } from "@/components/command/command-menu";
 import { OfflineBanner } from "@/components/feedback/offline-banner";
+import { OutboxProvider } from "@/components/offline/outbox-provider";
 import { Providers } from "@/components/providers";
 import { QuickAddProvider, QuickAddFab } from "@/modules/transactions";
 import { getTransactionFilterOptions } from "@/modules/transactions/server";
@@ -36,28 +37,30 @@ export default async function AppLayout({
 
   return (
     <Providers>
-      <CommandMenuProvider>
-        <QuickAddProvider
-          categories={categories}
-          accounts={accounts}
-          currency={profile.currency ?? "USD"}
-          locale={profile.locale ?? "en-US"}
-          defaultDate={defaultDate}
-        >
-          <div className="flex min-h-dvh">
-            <Sidebar />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Topbar email={user.email ?? ""} fullName={profile.full_name} />
-              <OfflineBanner />
-              <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-6 md:py-8">
-                {children}
-              </main>
-              <MobileTabBar />
-              <QuickAddFab />
+      <OutboxProvider>
+        <CommandMenuProvider>
+          <QuickAddProvider
+            categories={categories}
+            accounts={accounts}
+            currency={profile.currency ?? "USD"}
+            locale={profile.locale ?? "en-US"}
+            defaultDate={defaultDate}
+          >
+            <div className="flex min-h-dvh">
+              <Sidebar />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <Topbar email={user.email ?? ""} fullName={profile.full_name} />
+                <OfflineBanner />
+                <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-6 md:py-8">
+                  {children}
+                </main>
+                <MobileTabBar />
+                <QuickAddFab />
+              </div>
             </div>
-          </div>
-        </QuickAddProvider>
-      </CommandMenuProvider>
+          </QuickAddProvider>
+        </CommandMenuProvider>
+      </OutboxProvider>
     </Providers>
   );
 }

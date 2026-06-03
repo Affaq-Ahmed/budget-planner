@@ -46,6 +46,23 @@ export function QuickAddProvider({
 }: QuickAddProviderProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
+  // Manifest "Quick Add" shortcut deep-links to /transactions?quickAdd=1.
+  // Read location directly (no useSearchParams → no Suspense requirement) and
+  // strip the param so a refresh doesn't reopen the sheet.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("quickAdd") === "1") {
+      setIsOpen(true);
+      params.delete("quickAdd");
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + (qs ? `?${qs}` : ""),
+      );
+    }
+  }, []);
+
   const value = React.useMemo<QuickAddContextValue>(
     () => ({
       open: () => setIsOpen(true),
