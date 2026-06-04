@@ -36,9 +36,10 @@ export async function createTransaction(
     client_id: parsed.data.clientId ?? null,
   };
 
-  // Idempotent only when client_id is present (the partial unique index
-  // only covers non-null client_id rows). Without a client_id we plain
-  // insert.
+  // Idempotent only when client_id is present: upsert on the
+  // (user_id, client_id) unique index so the offline outbox can replay the
+  // same client_id without duplicating. Without a client_id we plain insert
+  // (NULL client_ids are distinct, so there is nothing to conflict on).
   const query = parsed.data.clientId
     ? sb
         .from("transactions")
