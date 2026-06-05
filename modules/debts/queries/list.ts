@@ -3,6 +3,28 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { DebtKind } from "@/types/enums";
 import type { DebtWithRemaining } from "./types";
 
+// Lightweight option shape for the "apply to a tracked debt" picker in the
+// transaction form.
+export interface DebtOption {
+  id: string;
+  counterparty: string;
+  kind: DebtKind;
+  remaining_cents: number;
+}
+
+// Unsettled debts with a positive remaining balance — candidates for a payment.
+export async function getOpenDebtOptions(): Promise<DebtOption[]> {
+  const debts = await getDebtsWithRemaining();
+  return debts
+    .filter((d) => d.status !== "settled" && d.remaining_cents > 0)
+    .map((d) => ({
+      id: d.id,
+      counterparty: d.counterparty,
+      kind: d.kind,
+      remaining_cents: d.remaining_cents,
+    }));
+}
+
 function deriveStatus(args: {
   settled_at: string | null;
   remaining_cents: number;

@@ -123,6 +123,7 @@ export type Database = {
       };
       debt_payments: {
         Row: {
+          account_id: string | null;
           amount_cents: number;
           created_at: string;
           debt_id: string;
@@ -132,6 +133,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          account_id?: string | null;
           amount_cents: number;
           created_at?: string;
           debt_id: string;
@@ -141,6 +143,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          account_id?: string | null;
           amount_cents?: number;
           created_at?: string;
           debt_id?: string;
@@ -150,6 +153,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "debt_payments_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "debt_payments_debt_id_fkey";
             columns: ["debt_id"];
@@ -364,6 +374,60 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      transfers: {
+        Row: {
+          amount_cents: number;
+          client_id: string | null;
+          created_at: string;
+          from_account_id: string | null;
+          id: string;
+          note: string | null;
+          occurred_on: string;
+          to_account_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          amount_cents: number;
+          client_id?: string | null;
+          created_at?: string;
+          from_account_id?: string | null;
+          id?: string;
+          note?: string | null;
+          occurred_on: string;
+          to_account_id?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          amount_cents?: number;
+          client_id?: string | null;
+          created_at?: string;
+          from_account_id?: string | null;
+          id?: string;
+          note?: string | null;
+          occurred_on?: string;
+          to_account_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "transfers_from_account_id_fkey";
+            columns: ["from_account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "transfers_to_account_id_fkey";
+            columns: ["to_account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
             referencedColumns: ["id"];
           },
         ];

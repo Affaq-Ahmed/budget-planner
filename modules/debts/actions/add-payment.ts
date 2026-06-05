@@ -28,6 +28,7 @@ export async function addDebtPayment(
       amount_cents: Number(parsed.data.amountCents),
       paid_on: parsed.data.paidOn,
       note: parsed.data.note?.trim() || null,
+      account_id: parsed.data.accountId ?? null,
     })
     .select("id")
     .single();
@@ -35,5 +36,10 @@ export async function addDebtPayment(
   if (error) return { error: error.message };
 
   revalidatePath("/debts");
+  // A linked payment changes an account balance, so refresh those surfaces too.
+  if (parsed.data.accountId) {
+    revalidatePath("/accounts");
+    revalidatePath("/dashboard");
+  }
   return { ok: true, id: data.id };
 }

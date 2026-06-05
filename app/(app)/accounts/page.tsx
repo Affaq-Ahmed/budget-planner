@@ -1,6 +1,9 @@
+import { format } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AccountsView, getAccountsWithBalance } from "@/modules/accounts";
+import { getRecentTransfers } from "@/modules/transfers/server";
+import { nowInTz } from "@/lib/dates";
 
 export default async function AccountsPage() {
   const sb = await createSupabaseServerClient();
@@ -9,11 +12,17 @@ export default async function AccountsPage() {
   } = await sb.auth.getUser();
   const { data: profile } = await sb
     .from("profiles")
-    .select("currency, locale")
+    .select("currency, locale, timezone")
     .eq("id", user!.id)
     .maybeSingle();
 
-  const accounts = await getAccountsWithBalance();
+  const [accounts, transfers] = await Promise.all([
+    getAccountsWithBalance(),
+    getRecentTransfers(),
+  ]);
+
+  const timezone = profile?.timezone ?? "UTC";
+  const defaultDate = format(nowInTz(timezone), "yyyy-MM-dd");
 
   return (
     <div>
@@ -23,8 +32,10 @@ export default async function AccountsPage() {
       />
       <AccountsView
         accounts={accounts}
+        transfers={transfers}
         currency={profile?.currency ?? "USD"}
         locale={profile?.locale ?? "en-US"}
+        defaultDate={defaultDate}
       />
     </div>
   );

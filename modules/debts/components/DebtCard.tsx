@@ -31,9 +31,11 @@ import { deleteDebt } from "../actions/delete-debt";
 import { AddPaymentDialog } from "./AddPaymentDialog";
 import { DebtFormDialog } from "./DebtFormDialog";
 import type { DebtWithRemaining } from "../queries/types";
+import type { AccountOption } from "@/components/forms/account-select";
 
 interface Props {
   debt: DebtWithRemaining;
+  accounts: readonly AccountOption[];
   currency: string;
   locale: string;
 }
@@ -55,7 +57,7 @@ const STATUS_VARIANT: Record<
   active: "secondary",
 };
 
-export function DebtCard({ debt, currency, locale }: Props) {
+export function DebtCard({ debt, accounts, currency, locale }: Props) {
   const router = useRouter();
   const [payOpen, setPayOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
@@ -227,7 +229,9 @@ export function DebtCard({ debt, currency, locale }: Props) {
           id: debt.id,
           counterparty: debt.counterparty,
           remaining_cents: debt.remaining_cents,
+          kind: debt.kind,
         }}
+        accounts={accounts}
         currency={currency}
         locale={locale}
       />

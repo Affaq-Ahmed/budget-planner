@@ -26,6 +26,7 @@ export type {
   DebtRow,
   DebtPaymentRow,
 } from "./queries/types";
+export type { DebtOption } from "./queries/list";
 
 export { DebtsView } from "./components/DebtsView";
 export { DebtFormDialog } from "./components/DebtFormDialog";

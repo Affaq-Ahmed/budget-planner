@@ -37,6 +37,10 @@ export const debtPaymentSchema = z.object({
   amountCents: positiveCentsString,
   paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
   note: z.string().max(500).nullable().optional(),
+  // Optional account this payment moved money in/out of. The sign applied to
+  // the account balance is derived from the debt's kind (see
+  // getAccountsWithBalance), so the user never picks a direction.
+  accountId: z.string().uuid().nullable().optional(),
 });
 
 export type DebtInput = z.infer<typeof debtSchema>;

@@ -11,9 +11,11 @@ import { DebtCard } from "./DebtCard";
 import { DebtFormDialog } from "./DebtFormDialog";
 import type { DebtWithRemaining } from "../queries/types";
 import type { DebtKind } from "@/types/enums";
+import type { AccountOption } from "@/components/forms/account-select";
 
 interface Props {
   debts: DebtWithRemaining[];
+  accounts: readonly AccountOption[];
   currency: string;
   locale: string;
 }
@@ -23,7 +25,7 @@ const KIND_LABEL: Record<DebtKind, string> = {
   owed_to_me: "Owed to me",
 };
 
-export function DebtsView({ debts, currency, locale }: Props) {
+export function DebtsView({ debts, accounts, currency, locale }: Props) {
   const [tab, setTab] = React.useState<DebtKind>("i_owe");
   const [dialogOpen, setDialogOpen] = React.useState(false);
 
@@ -97,7 +99,12 @@ export function DebtsView({ debts, currency, locale }: Props) {
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {grouped[k].map((d) => (
                   <li key={d.id}>
-                    <DebtCard debt={d} currency={currency} locale={locale} />
+                    <DebtCard
+                      debt={d}
+                      accounts={accounts}
+                      currency={currency}
+                      locale={locale}
+                    />
                   </li>
                 ))}
               </ul>

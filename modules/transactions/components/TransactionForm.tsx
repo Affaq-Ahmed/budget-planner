@@ -19,6 +19,8 @@ import { updateTransaction } from "../actions/update";
 import type { AccountOption, CategoryOption } from "../queries/filter-options";
 import { toast } from "@/hooks/use-toast";
 import { submitWrite } from "@/lib/offline/submit";
+import { isOnline } from "@/lib/offline/network";
+import { addDebtPayment, type DebtOption } from "@/modules/debts";
 
 interface TransactionFormProps {
   mode: "create" | "edit";
@@ -26,6 +28,8 @@ interface TransactionFormProps {
   locale: string;
   categories: readonly CategoryOption[];
   accounts: readonly AccountOption[];
+  // Open debts for the "apply to a tracked debt" picker (create + Debt type).
+  debts?: readonly DebtOption[];
   defaultDate: string; // YYYY-MM-DD in the user's TZ
   initial?: {
     id?: string;
@@ -65,6 +69,7 @@ export function TransactionForm({
   locale,
   categories,
   accounts,
+  debts = [],
   defaultDate,
   initial,
   onSuccess,
@@ -76,6 +81,10 @@ export function TransactionForm({
   const [amountDisplay, setAmountDisplay] = React.useState(() =>
     initial ? (initial.amountCents / 100).toFixed(2) : "",
   );
+  // Optional link to a tracked debt (create + Debt type). When set, the entry
+  // is recorded as a debt payment instead of a plain transaction so it shows in
+  // the Debts tab and adjusts the chosen account with the correct sign.
+  const [appliedDebtId, setAppliedDebtId] = React.useState("");
 
   const form = useForm<TransactionInput>({
     resolver: zodResolver(transactionSchema) as Resolver<TransactionInput>,
@@ -108,6 +117,14 @@ export function TransactionForm({
     }
   }, [filteredCategories, form]);
 
+  // The debt link only applies to a new Debt-type entry; drop it otherwise.
+  React.useEffect(() => {
+    if (watchedType !== "debt") setAppliedDebtId("");
+  }, [watchedType]);
+
+  const showDebtPicker =
+    mode === "create" && watchedType === "debt" && debts.length > 0;
+
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
     startTransition(async () => {
@@ -119,6 +136,33 @@ export function TransactionForm({
           ? values.paymentMethod.trim()
           : null,
       };
+
+      // Debt-type entry linked to a tracked debt → record it as a debt payment
+      // (single source of truth), not a transaction. The fold in
+      // getAccountsWithBalance applies the correct +/− by debt kind. Online-only.
+      if (mode === "create" && values.type === "debt" && appliedDebtId) {
+        if (!isOnline()) {
+          setServerError(
+            "You're offline — applying a payment to a debt needs a connection.",
+          );
+          return;
+        }
+        const payResult = await addDebtPayment({
+          debtId: appliedDebtId,
+          amountCents: values.amountCents,
+          paidOn: values.occurredOn,
+          accountId: payload.accountId ?? null,
+          note: payload.note,
+        });
+        if ("error" in payResult) {
+          setServerError(payResult.error);
+          return;
+        }
+        toast.success("Debt payment recorded");
+        router.refresh();
+        onSuccess?.("");
+        return;
+      }
 
       // Short label for the offline Sync-issues panel.
       const label = `${payload.note ?? TYPE_LABEL[values.type]} · ${fromCents(
@@ -224,6 +268,30 @@ export function TransactionForm({
           })}
         </div>
       </div>
+
+      {showDebtPicker && (
+        <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
+          <Label htmlFor="tx-debt">Apply to a tracked debt (optional)</Label>
+          <Select
+            id="tx-debt"
+            value={appliedDebtId}
+            onChange={(e) => setAppliedDebtId(e.target.value)}
+          >
+            <option value="">No — just log a debt expense</option>
+            {debts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.counterparty} ({d.kind === "i_owe" ? "I owe" : "owed to me"}{" "}
+                · {fromCents(d.remaining_cents, currency, locale)} left)
+              </option>
+            ))}
+          </Select>
+          {appliedDebtId && (
+            <p className="text-xs text-muted-foreground">
+              Logs as a payment in Debts and adjusts the account selected below.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">

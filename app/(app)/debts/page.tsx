@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DebtsView } from "@/modules/debts";
 import { getDebtsWithRemaining } from "@/modules/debts/server";
+import type { AccountType } from "@/types/enums";
 
 export default async function DebtsPage() {
   const sb = await createSupabaseServerClient();
@@ -14,7 +15,20 @@ export default async function DebtsPage() {
     .eq("id", user!.id)
     .maybeSingle();
 
-  const debts = await getDebtsWithRemaining();
+  const [debts, { data: accountRows }] = await Promise.all([
+    getDebtsWithRemaining(),
+    sb
+      .from("accounts")
+      .select("id, name, type")
+      .eq("archived", false)
+      .order("name"),
+  ]);
+
+  const accounts = (accountRows ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    type: a.type as AccountType,
+  }));
 
   return (
     <div>
@@ -24,6 +38,7 @@ export default async function DebtsPage() {
       />
       <DebtsView
         debts={debts}
+        accounts={accounts}
         currency={profile?.currency ?? "USD"}
         locale={profile?.locale ?? "en-US"}
       />

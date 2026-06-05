@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { TransactionForm } from "./TransactionForm";
 import type { AccountOption, CategoryOption } from "../queries/filter-options";
+import type { DebtOption } from "@/modules/debts";
 
 interface QuickAddContextValue {
   open: () => void;
@@ -30,6 +31,7 @@ export function useQuickAdd(): QuickAddContextValue {
 interface QuickAddProviderProps {
   categories: readonly CategoryOption[];
   accounts: readonly AccountOption[];
+  debts: readonly DebtOption[];
   currency: string;
   locale: string;
   defaultDate: string;
@@ -39,6 +41,7 @@ interface QuickAddProviderProps {
 export function QuickAddProvider({
   categories,
   accounts,
+  debts,
   currency,
   locale,
   defaultDate,
@@ -89,6 +92,7 @@ export function QuickAddProvider({
             locale={locale}
             categories={categories}
             accounts={accounts}
+            debts={debts}
             defaultDate={defaultDate}
             onSuccess={() => setIsOpen(false)}
           />

@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/types";
-import type { AccountType, TransactionType } from "@/types/enums";
+import type { AccountType, DebtKind, TransactionType } from "@/types/enums";
 
 export type AccountRow = Tables<"accounts">;
 
@@ -9,39 +9,69 @@ export interface AccountWithBalance extends AccountRow {
   balance_cents: number;
 }
 
-// Account balance (§8.9):
-//   opening + Σ(income + saving) − Σ(expense + debt)
-// "saving" here is treated as money still in the account that was earmarked;
-// it does not reduce the running balance. Adjust with v1.1 if the user shifts
-// to a sweep model.
+// Account balance — the single source of truth, folding every balance-affecting
+// ledger together (§8.9):
+//   opening
+//     + Σ(income + saving) − Σ(expense + debt)        [transactions]
+//     + Σ(transfers in)    − Σ(transfers out)          [transfers]
+//     − Σ(i_owe payments)  + Σ(owed_to_me repayments)  [account-linked debt_payments]
+// Transfers and debt payments deliberately never touch income/expense/budget
+// reporting — they are balance-sheet movements only.
 export async function getAccountsWithBalance(): Promise<AccountWithBalance[]> {
   const sb = await createSupabaseServerClient();
 
-  const [{ data: accounts, error: accErr }, { data: txns, error: txnErr }] =
-    await Promise.all([
-      sb
-        .from("accounts")
-        .select("*")
-        .eq("archived", false)
-        .order("name", { ascending: true }),
-      sb
-        .from("transactions")
-        .select("account_id, type, amount_cents")
-        .not("account_id", "is", null),
-    ]);
+  const [
+    { data: accounts, error: accErr },
+    { data: txns, error: txnErr },
+    { data: transfers, error: trErr },
+    { data: debtPays, error: dpErr },
+  ] = await Promise.all([
+    sb
+      .from("accounts")
+      .select("*")
+      .eq("archived", false)
+      .order("name", { ascending: true }),
+    sb
+      .from("transactions")
+      .select("account_id, type, amount_cents")
+      .not("account_id", "is", null),
+    sb.from("transfers").select("from_account_id, to_account_id, amount_cents"),
+    sb
+      .from("debt_payments")
+      .select("account_id, amount_cents, debts ( kind )")
+      .not("account_id", "is", null),
+  ]);
 
   if (accErr) throw new Error(accErr.message);
   if (txnErr) throw new Error(txnErr.message);
+  if (trErr) throw new Error(trErr.message);
+  if (dpErr) throw new Error(dpErr.message);
 
   const deltas = new Map<string, number>();
+  const add = (accountId: string | null, amount: number) => {
+    if (!accountId) return;
+    deltas.set(accountId, (deltas.get(accountId) ?? 0) + amount);
+  };
+
   for (const row of txns ?? []) {
-    if (!row.account_id) continue;
     const type = row.type as TransactionType;
     const sign = type === "income" || type === "saving" ? 1 : -1;
-    deltas.set(
-      row.account_id,
-      (deltas.get(row.account_id) ?? 0) + sign * row.amount_cents,
-    );
+    add(row.account_id, sign * row.amount_cents);
+  }
+
+  for (const row of transfers ?? []) {
+    add(row.from_account_id, -row.amount_cents);
+    add(row.to_account_id, row.amount_cents);
+  }
+
+  for (const row of debtPays ?? []) {
+    const debt = Array.isArray(row.debts) ? row.debts[0] : row.debts;
+    const kind = debt?.kind as DebtKind | undefined;
+    if (!kind) continue;
+    // Paying down what you owe leaves the account; a repayment of what you're
+    // owed lands in it.
+    const sign = kind === "i_owe" ? -1 : 1;
+    add(row.account_id, sign * row.amount_cents);
   }
 
   return (accounts ?? []).map((a) => ({

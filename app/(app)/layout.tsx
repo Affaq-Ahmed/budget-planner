@@ -9,6 +9,7 @@ import { OutboxProvider } from "@/components/offline/outbox-provider";
 import { Providers } from "@/components/providers";
 import { QuickAddProvider, QuickAddFab } from "@/modules/transactions";
 import { getTransactionFilterOptions } from "@/modules/transactions/server";
+import { getOpenDebtOptions } from "@/modules/debts/server";
 import { nowInTz } from "@/lib/dates";
 import { format } from "date-fns";
 
@@ -31,7 +32,10 @@ export default async function AppLayout({
 
   if (!profile?.onboarded_at) redirect("/onboarding");
 
-  const { categories, accounts } = await getTransactionFilterOptions();
+  const [{ categories, accounts }, debts] = await Promise.all([
+    getTransactionFilterOptions(),
+    getOpenDebtOptions(),
+  ]);
   const timezone = profile.timezone ?? "UTC";
   const defaultDate = format(nowInTz(timezone), "yyyy-MM-dd");
 
@@ -42,6 +46,7 @@ export default async function AppLayout({
           <QuickAddProvider
             categories={categories}
             accounts={accounts}
+            debts={debts}
             currency={profile.currency ?? "USD"}
             locale={profile.locale ?? "en-US"}
             defaultDate={defaultDate}
