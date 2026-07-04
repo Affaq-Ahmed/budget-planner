@@ -287,7 +287,10 @@ export function TransactionForm({
           </Select>
           {appliedDebtId && (
             <p className="text-xs text-muted-foreground">
-              Logs as a payment in Debts and adjusts the account selected below.
+              {debts.find((d) => d.id === appliedDebtId)?.kind === "owed_to_me"
+                ? "Records as an income transaction (repayment received) and pays down the debt."
+                : "Records as a debt transaction (payment made) and pays down the debt."}{" "}
+              Adjusts the account selected below.
             </p>
           )}
         </div>

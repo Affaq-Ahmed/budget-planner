@@ -42,9 +42,15 @@ function deriveStatus(args: {
 export async function getDebtsWithRemaining(): Promise<DebtWithRemaining[]> {
   const sb = await createSupabaseServerClient();
 
+  // Payments are debt-linked transactions (transactions.debt_id); each reduces
+  // the debt's remaining regardless of its type (debt for i_owe, income for
+  // owed_to_me repayments).
   const [debtsRes, paymentsRes] = await Promise.all([
     sb.from("debts").select("*").order("created_at", { ascending: false }),
-    sb.from("debt_payments").select("debt_id, amount_cents"),
+    sb
+      .from("transactions")
+      .select("debt_id, amount_cents")
+      .not("debt_id", "is", null),
   ]);
 
   if (debtsRes.error) throw new Error(debtsRes.error.message);
@@ -52,6 +58,7 @@ export async function getDebtsWithRemaining(): Promise<DebtWithRemaining[]> {
 
   const paidByDebt = new Map<string, number>();
   for (const p of paymentsRes.data ?? []) {
+    if (!p.debt_id) continue;
     paidByDebt.set(
       p.debt_id,
       (paidByDebt.get(p.debt_id) ?? 0) + p.amount_cents,

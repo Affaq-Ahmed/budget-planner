@@ -325,6 +325,7 @@ export type Database = {
           category_id: string | null;
           client_id: string | null;
           created_at: string;
+          debt_id: string | null;
           id: string;
           note: string | null;
           occurred_on: string;
@@ -339,6 +340,7 @@ export type Database = {
           category_id?: string | null;
           client_id?: string | null;
           created_at?: string;
+          debt_id?: string | null;
           id?: string;
           note?: string | null;
           occurred_on: string;
@@ -353,6 +355,7 @@ export type Database = {
           category_id?: string | null;
           client_id?: string | null;
           created_at?: string;
+          debt_id?: string | null;
           id?: string;
           note?: string | null;
           occurred_on?: string;
@@ -374,6 +377,13 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "transactions_debt_id_fkey";
+            columns: ["debt_id"];
+            isOneToOne: false;
+            referencedRelation: "debts";
             referencedColumns: ["id"];
           },
         ];
