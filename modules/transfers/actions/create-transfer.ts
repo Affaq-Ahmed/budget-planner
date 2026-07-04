@@ -23,6 +23,19 @@ export async function createTransfer(
   } = await sb.auth.getUser();
   if (!user) return { error: "Not signed in" };
 
+  // Both endpoints must be the caller's own active accounts. The RLS-scoped
+  // select doubles as the ownership check (mirrors the DB-side
+  // validate_transfer_refs trigger with a friendlier message).
+  const { data: endpoints, error: accErr } = await sb
+    .from("accounts")
+    .select("id, archived")
+    .in("id", [parsed.data.fromAccountId, parsed.data.toAccountId]);
+  if (accErr) return { error: accErr.message };
+  if ((endpoints ?? []).length !== 2) return { error: "Account not found" };
+  if (endpoints!.some((a) => a.archived)) {
+    return { error: "One of those accounts is archived — pick another" };
+  }
+
   const row = {
     user_id: user.id,
     from_account_id: parsed.data.fromAccountId,

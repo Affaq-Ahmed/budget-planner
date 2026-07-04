@@ -9,4 +9,3 @@ export type MonthlyPlan = Database["public"]["Tables"]["monthly_plans"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 export type SavingsGoal = Database["public"]["Tables"]["savings_goals"]["Row"];
 export type Debt = Database["public"]["Tables"]["debts"]["Row"];
-export type DebtPayment = Database["public"]["Tables"]["debt_payments"]["Row"];

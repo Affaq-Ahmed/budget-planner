@@ -6,8 +6,8 @@ import { deleteDebtSchema } from "../schemas";
 
 export type DeleteDebtResult = { ok: true } | { error: string };
 
-// Hard delete — debt-linked payment transactions (transactions.debt_id) and any
-// legacy debt_payments cascade via their FKs, so account balances adjust back.
+// Hard delete — debt-linked payment transactions (transactions.debt_id)
+// cascade via their FK, so account balances adjust back.
 // The user explicitly asked to remove debts (no implicit archive).
 export async function deleteDebt(input: unknown): Promise<DeleteDebtResult> {
   const parsed = deleteDebtSchema.safeParse(input);

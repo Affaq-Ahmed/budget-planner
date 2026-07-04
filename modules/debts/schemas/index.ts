@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEBT_KINDS } from "@/types/enums";
+import { isFutureDate } from "@/lib/dates";
 
 const positiveCentsString = z
   .string()
@@ -30,12 +31,18 @@ export const deleteDebtSchema = z.object({
 export const markSettledSchema = z.object({
   id: z.string().uuid(),
   settled: z.boolean().default(true),
+  // Settling a debt that still has a remaining balance requires an explicit
+  // write-off — the action rejects otherwise so money can't silently vanish.
+  writeOffRemainder: z.boolean().optional(),
 });
 
 export const debtPaymentSchema = z.object({
   debtId: z.string().uuid(),
   amountCents: positiveCentsString,
-  paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  paidOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
+    .refine((d) => !isFutureDate(d), "Date can't be in the future"),
   note: z.string().max(500).nullable().optional(),
   // Optional account this payment moved money in/out of. The sign applied to
   // the account balance is derived from the debt's kind (see

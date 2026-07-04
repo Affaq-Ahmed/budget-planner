@@ -15,6 +15,15 @@ export async function deleteTransaction(
   }
 
   const sb = await createSupabaseServerClient();
+
+  // Deleting a debt-linked payment raises the debt's remaining — /debts must
+  // be revalidated too, so look the row up before it's gone.
+  const { data: existing } = await sb
+    .from("transactions")
+    .select("debt_id")
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+
   const { error } = await sb
     .from("transactions")
     .delete()
@@ -24,5 +33,7 @@ export async function deleteTransaction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/accounts");
+  if (existing?.debt_id) revalidatePath("/debts");
   return { ok: true };
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { transactionSchema } from "../schemas";
+import { validateTransactionRefs } from "./validate";
 
 export type TransactionActionResult =
   | { ok: true; id: string }
@@ -18,11 +19,28 @@ export async function createTransaction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
+  // Freeform debt entries are gone: a debt payment must be linked to a
+  // tracked debt (addDebtPayment), otherwise it would count in the debt KPI
+  // while reducing no debt's remaining.
+  if (parsed.data.type === "debt") {
+    return {
+      error:
+        "Debt payments must be applied to a tracked debt — pick one in the form, or track the debt first on the Debts page.",
+    };
+  }
+
   const sb = await createSupabaseServerClient();
   const {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return { error: "Not signed in" };
+
+  const refError = await validateTransactionRefs(sb, {
+    type: parsed.data.type,
+    categoryId: parsed.data.categoryId ?? null,
+    accountId: parsed.data.accountId ?? null,
+  });
+  if (refError) return { error: refError };
 
   const row = {
     user_id: user.id,
@@ -53,5 +71,6 @@ export async function createTransaction(
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/accounts");
   return { ok: true, id: data.id };
 }

@@ -85,6 +85,18 @@ export function AddPaymentDialog({
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
+    // The server re-checks against the authoritative remaining; this just
+    // saves a round-trip for the common case.
+    if (Number(values.amountCents) > debt.remaining_cents) {
+      setServerError(
+        `Payment exceeds the remaining balance (${fromCents(
+          debt.remaining_cents,
+          currency,
+          locale,
+        )} left)`,
+      );
+      return;
+    }
     startTransition(async () => {
       const payload = {
         ...values,

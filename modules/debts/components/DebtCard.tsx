@@ -69,10 +69,24 @@ export function DebtCard({ debt, accounts, currency, locale }: Props) {
       : 0;
 
   function onMarkSettled(settled: boolean) {
-    if (settled && !confirm(`Mark "${debt.counterparty}" as fully settled?`))
-      return;
+    // Settling with a balance outstanding is a write-off — say so explicitly.
+    const writeOff = settled && debt.remaining_cents > 0;
+    if (settled) {
+      const message = writeOff
+        ? `"${debt.counterparty}" still has ${fromCents(
+            debt.remaining_cents,
+            currency,
+            locale,
+          )} remaining. Settle anyway and write off the remainder?`
+        : `Mark "${debt.counterparty}" as fully settled?`;
+      if (!confirm(message)) return;
+    }
     startTransition(async () => {
-      const result = await markDebtSettled({ id: debt.id, settled });
+      const result = await markDebtSettled({
+        id: debt.id,
+        settled,
+        writeOffRemainder: writeOff || undefined,
+      });
       if ("error" in result) {
         toast.error(result.error);
         return;

@@ -60,3 +60,15 @@ export function formatMonthLabel(month: MonthDateString): string {
 export function formatMonthShort(month: MonthDateString): string {
   return format(parseISO(month), "LLL yy");
 }
+
+// The latest calendar date it currently is anywhere on Earth (UTC+14).
+// Used as the "no future dates" ceiling in write schemas: comparing against
+// UTC+14 never rejects a legitimate "today" in the user's timezone without
+// needing a profile lookup, while still blocking genuinely future dates.
+export function latestTodayISO(): string {
+  return new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function isFutureDate(isoDate: string): boolean {
+  return isoDate > latestTodayISO();
+}

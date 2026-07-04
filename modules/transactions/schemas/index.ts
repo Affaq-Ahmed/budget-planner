@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TRANSACTION_TYPES } from "@/types/enums";
+import { isFutureDate } from "@/lib/dates";
 
 // All amounts on the wire are integer-cent strings; the form converts to
 // bigint at the edge so React state stays JSON-safe.
@@ -15,7 +16,10 @@ export const transactionSchema = z.object({
   amountCents: centsString,
   categoryId: z.string().uuid().nullable().optional(),
   accountId: z.string().uuid().nullable().optional(),
-  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  occurredOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
+    .refine((d) => !isFutureDate(d), "Date can't be in the future"),
   note: z.string().max(500).optional().nullable(),
   paymentMethod: z.string().max(50).optional().nullable(),
 });

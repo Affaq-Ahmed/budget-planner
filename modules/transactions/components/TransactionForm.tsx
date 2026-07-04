@@ -81,9 +81,9 @@ export function TransactionForm({
   const [amountDisplay, setAmountDisplay] = React.useState(() =>
     initial ? (initial.amountCents / 100).toFixed(2) : "",
   );
-  // Optional link to a tracked debt (create + Debt type). When set, the entry
-  // is recorded as a debt payment instead of a plain transaction so it shows in
-  // the Debts tab and adjusts the chosen account with the correct sign.
+  // A Debt-type entry must be applied to a tracked debt — freeform debt
+  // transactions counted in the debt KPI while reducing no debt's remaining,
+  // so the server now rejects them.
   const [appliedDebtId, setAppliedDebtId] = React.useState("");
 
   const form = useForm<TransactionInput>({
@@ -122,8 +122,10 @@ export function TransactionForm({
     if (watchedType !== "debt") setAppliedDebtId("");
   }, [watchedType]);
 
-  const showDebtPicker =
-    mode === "create" && watchedType === "debt" && debts.length > 0;
+  const showDebtPicker = mode === "create" && watchedType === "debt";
+  // Debt payments derive their type from the debt's kind; editing can't
+  // change it, and a plain transaction can't become a debt payment.
+  const isDebtPayment = mode === "edit" && initial?.type === "debt";
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
@@ -137,10 +139,18 @@ export function TransactionForm({
           : null,
       };
 
-      // Debt-type entry linked to a tracked debt → record it as a debt payment
-      // (single source of truth), not a transaction. The fold in
-      // getAccountsWithBalance applies the correct +/− by debt kind. Online-only.
-      if (mode === "create" && values.type === "debt" && appliedDebtId) {
+      // A Debt-type entry IS a debt payment: addDebtPayment inserts a
+      // transaction linked to the tracked debt (transactions.debt_id) with
+      // its type derived from the debt's kind. Online-only.
+      if (mode === "create" && values.type === "debt") {
+        if (!appliedDebtId) {
+          setServerError(
+            debts.length > 0
+              ? "Pick the debt this payment applies to."
+              : "No open debts to pay — track the debt first on the Debts page.",
+          );
+          return;
+        }
         if (!isOnline()) {
           setServerError(
             "You're offline — applying a payment to a debt needs a connection.",
@@ -250,15 +260,21 @@ export function TransactionForm({
         >
           {TRANSACTION_TYPES.map((t) => {
             const active = watchedType === t;
+            // Debt payments keep their derived type; plain transactions can't
+            // become one from the edit form (server enforces both).
+            const disabled = isDebtPayment
+              ? t !== "debt"
+              : mode === "edit" && t === "debt";
             return (
               <button
                 key={t}
                 type="button"
+                disabled={disabled}
                 onClick={() => form.setValue("type", t, { shouldDirty: true })}
                 aria-pressed={active}
                 data-active={active}
                 className={cn(
-                  "h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-background data-[active=true]:font-semibold",
+                  "h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 data-[active=true]:bg-background data-[active=true]:font-semibold",
                   TYPE_TONE[t],
                 )}
               >
@@ -267,24 +283,36 @@ export function TransactionForm({
             );
           })}
         </div>
+        {isDebtPayment && (
+          <p className="text-xs text-muted-foreground">
+            This is a debt payment — its type follows the debt it pays down.
+          </p>
+        )}
       </div>
 
       {showDebtPicker && (
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
-          <Label htmlFor="tx-debt">Apply to a tracked debt (optional)</Label>
-          <Select
-            id="tx-debt"
-            value={appliedDebtId}
-            onChange={(e) => setAppliedDebtId(e.target.value)}
-          >
-            <option value="">No — just log a debt expense</option>
-            {debts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.counterparty} ({d.kind === "i_owe" ? "I owe" : "owed to me"}{" "}
-                · {fromCents(d.remaining_cents, currency, locale)} left)
-              </option>
-            ))}
-          </Select>
+          <Label htmlFor="tx-debt">Which debt does this pay?</Label>
+          {debts.length > 0 ? (
+            <Select
+              id="tx-debt"
+              value={appliedDebtId}
+              onChange={(e) => setAppliedDebtId(e.target.value)}
+            >
+              <option value="">Pick a debt…</option>
+              {debts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.counterparty} (
+                  {d.kind === "i_owe" ? "I owe" : "owed to me"} ·{" "}
+                  {fromCents(d.remaining_cents, currency, locale)} left)
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No open debts to pay — track the debt first on the Debts page.
+            </p>
+          )}
           {appliedDebtId && (
             <p className="text-xs text-muted-foreground">
               {debts.find((d) => d.id === appliedDebtId)?.kind === "owed_to_me"
@@ -297,30 +325,33 @@ export function TransactionForm({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="tx-category">Category</Label>
-          <Select
-            id="tx-category"
-            value={form.watch("categoryId") ?? ""}
-            onChange={(e) =>
-              form.setValue("categoryId", e.target.value || null, {
-                shouldDirty: true,
-              })
-            }
-          >
-            <option value="">No category</option>
-            {filteredCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-          {filteredCategories.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              No {TYPE_LABEL[watchedType].toLowerCase()} categories yet.
-            </p>
-          )}
-        </div>
+        {/* Debt payments carry no category — their home is the linked debt. */}
+        {watchedType !== "debt" && (
+          <div className="space-y-2">
+            <Label htmlFor="tx-category">Category</Label>
+            <Select
+              id="tx-category"
+              value={form.watch("categoryId") ?? ""}
+              onChange={(e) =>
+                form.setValue("categoryId", e.target.value || null, {
+                  shouldDirty: true,
+                })
+              }
+            >
+              <option value="">No category</option>
+              {filteredCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            {filteredCategories.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No {TYPE_LABEL[watchedType].toLowerCase()} categories yet.
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="tx-account">Account</Label>

@@ -2,7 +2,6 @@ import type { Tables } from "@/lib/supabase/types";
 import type { DebtKind } from "@/types/enums";
 
 export type DebtRow = Tables<"debts">;
-export type DebtPaymentRow = Tables<"debt_payments">;
 
 export interface DebtWithRemaining {
   id: string;
@@ -22,6 +21,11 @@ export interface DebtWithRemaining {
   status: "settled" | "overdue" | "due_soon" | "active";
 }
 
+// Payments are debt-linked transactions (transactions.debt_id) since
+// decision 0005; the standalone debt_payments ledger is gone.
 export interface DebtDetail extends DebtWithRemaining {
-  payments: DebtPaymentRow[];
+  payments: Pick<
+    Tables<"transactions">,
+    "id" | "amount_cents" | "occurred_on" | "note" | "account_id" | "type"
+  >[];
 }

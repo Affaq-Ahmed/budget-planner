@@ -20,12 +20,7 @@ export {
 } from "./actions/mark-settled";
 export { addDebtPayment, type AddPaymentResult } from "./actions/add-payment";
 
-export type {
-  DebtWithRemaining,
-  DebtDetail,
-  DebtRow,
-  DebtPaymentRow,
-} from "./queries/types";
+export type { DebtWithRemaining, DebtDetail, DebtRow } from "./queries/types";
 export type { DebtOption } from "./queries/list";
 
 export { DebtsView } from "./components/DebtsView";

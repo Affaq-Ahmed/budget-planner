@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isFutureDate } from "@/lib/dates";
 
 // Cent amounts travel as integer-cent strings (JSON-safe), same as
 // transactions. Converted to bigint/Number at the edge.
@@ -14,7 +15,10 @@ export const transferSchema = z
     fromAccountId: z.string().uuid("Pick a source account"),
     toAccountId: z.string().uuid("Pick a destination account"),
     amountCents: centsString,
-    occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+    occurredOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
+      .refine((d) => !isFutureDate(d), "Date can't be in the future"),
     note: z.string().max(500).optional().nullable(),
   })
   .refine((v) => v.fromAccountId !== v.toAccountId, {

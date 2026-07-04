@@ -26,13 +26,44 @@ export async function addDebtPayment(
   } = await sb.auth.getUser();
   if (!user) return { error: "Not signed in" };
 
-  // Authoritative kind (RLS scopes this to the user's own debt).
+  // Authoritative kind + remaining (RLS scopes this to the user's own debt).
   const { data: debt, error: debtErr } = await sb
     .from("debts")
-    .select("kind, counterparty")
+    .select("kind, counterparty, principal_cents, settled_at")
     .eq("id", parsed.data.debtId)
     .single();
   if (debtErr || !debt) return { error: debtErr?.message ?? "Debt not found" };
+
+  if (debt.settled_at) {
+    return { error: "This debt is already settled — reopen it first" };
+  }
+
+  const { data: paidRows, error: paidErr } = await sb
+    .from("transactions")
+    .select("amount_cents")
+    .eq("debt_id", parsed.data.debtId);
+  if (paidErr) return { error: paidErr.message };
+
+  const paid = (paidRows ?? []).reduce((sum, r) => sum + r.amount_cents, 0);
+  const remaining = debt.principal_cents - paid;
+  const amount = Number(parsed.data.amountCents);
+  if (amount > remaining) {
+    return {
+      error: `Payment exceeds the remaining balance (${(remaining / 100).toFixed(2)} left)`,
+    };
+  }
+
+  if (parsed.data.accountId) {
+    const { data: acc } = await sb
+      .from("accounts")
+      .select("archived")
+      .eq("id", parsed.data.accountId)
+      .maybeSingle();
+    if (!acc) return { error: "Account not found" };
+    if (acc.archived) {
+      return { error: "That account is archived — pick another" };
+    }
+  }
 
   const type = debt.kind === "i_owe" ? "debt" : "income";
   const note =
